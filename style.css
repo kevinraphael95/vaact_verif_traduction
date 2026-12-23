@@ -1150,3 +1150,147 @@ body {
   background: rgba(240, 240, 245, 0.95);
   color: #1a1a1a;
 }
+
+
+/* ============================================================================
+ * 20. MISE À L'ÉCHELLE FLUIDE — grands écrans jusqu'à la 4K
+ * ============================================================================ */
+
+body {
+  font-size: clamp(14px, calc(0.35vw + 9px), 20px);
+}
+
+@media (min-width: 801px) {
+  .topbar-inner,
+  .container,
+  .nav-inner {
+    width: min(92vw, 2200px);
+    max-width: 2200px;
+  }
+
+  .topbar-inner {
+    padding-left: clamp(20px, 1.5vw, 40px);
+    padding-right: clamp(20px, 1.5vw, 40px);
+    gap: clamp(12px, 0.8vw, 24px);
+  }
+
+  .container {
+    padding-left: clamp(20px, 1.5vw, 40px);
+    padding-right: clamp(20px, 1.5vw, 40px);
+    margin-top: clamp(24px, 1.5vw, 44px);
+    margin-bottom: clamp(24px, 1.5vw, 44px);
+  }
+
+  .main-grid {
+    grid-template-columns: clamp(200px, 16vw, 400px) minmax(0, 1fr) clamp(200px, 16vw, 400px);
+    gap: clamp(16px, 1.5vw, 48px);
+  }
+
+  .content-col { gap: clamp(16px, 1vw, 28px); }
+
+  .card-visual {
+    padding: clamp(12px, 0.8vw, 24px);
+    border-radius: clamp(12px, 0.6vw, 18px);
+    top: clamp(90px, 5vw, 130px);
+  }
+
+  .section,
+  .translation {
+    padding: clamp(18px, 1.1vw, 32px);
+    border-radius: clamp(12px, 0.6vw, 18px);
+  }
+
+  .card-visual-title,
+  .section-title { font-size: clamp(11px, 0.55vw, 15px); }
+
+  .original-name,
+  .trans-name { font-size: clamp(16px, 0.8vw, 23px); }
+
+  .original-desc,
+  .trans-desc {
+    font-size: clamp(14px, 0.68vw, 19px);
+  }
+
+  .info-row {
+    padding: clamp(8px, 0.55vw, 16px) clamp(10px, 0.7vw, 20px);
+    font-size: clamp(12px, 0.58vw, 16px);
+    gap: clamp(6px, 0.45vw, 12px);
+  }
+
+  .info-row .label { font-size: clamp(10px, 0.48vw, 14px); }
+
+  .topbar {
+    padding-top: clamp(14px, 0.8vw, 24px);
+    padding-bottom: clamp(14px, 0.8vw, 24px);
+  }
+
+  .logo {
+    font-size: clamp(18px, 0.9vw, 26px);
+    gap: clamp(8px, 0.5vw, 14px);
+  }
+
+  .logo-icon {
+    width: clamp(32px, 1.8vw, 48px);
+    height: clamp(32px, 1.8vw, 48px);
+    font-size: clamp(16px, 0.8vw, 22px);
+  }
+
+  .topbar-center { gap: clamp(8px, 0.55vw, 16px); }
+
+  .search-input,
+  .btn-filters,
+  .btn-random { font-size: clamp(14px, 0.65vw, 18px); }
+
+  .search-input {
+    padding: clamp(9px, 0.55vw, 16px) clamp(34px, 1.8vw, 48px)
+             clamp(9px, 0.55vw, 16px) clamp(14px, 0.8vw, 22px);
+  }
+
+  .btn-filters,
+  .btn-random {
+    height: clamp(40px, 2.2vw, 54px);
+    padding-left: clamp(14px, 0.8vw, 24px);
+    padding-right: clamp(14px, 0.8vw, 24px);
+  }
+
+  .btn-theme {
+    width: clamp(40px, 2.2vw, 54px);
+    height: clamp(40px, 2.2vw, 54px);
+    font-size: clamp(16px, 0.8vw, 22px);
+  }
+
+  .filters-panel {
+    width: clamp(340px, 22vw, 460px);
+    padding: clamp(14px, 0.8vw, 24px);
+    gap: clamp(8px, 0.5vw, 14px);
+  }
+
+  .filter-option {
+    font-size: clamp(13px, 0.62vw, 17px);
+    padding: clamp(10px, 0.6vw, 16px) clamp(12px, 0.75vw, 20px);
+  }
+
+  .nav-bar {
+    padding: clamp(12px, 0.75vw, 22px) clamp(20px, 1.5vw, 40px)
+             clamp(16px, 0.9vw, 26px);
+  }
+
+  .nav-btn {
+    font-size: clamp(13px, 0.62vw, 17px);
+    padding: clamp(10px, 0.65vw, 18px) clamp(20px, 1.1vw, 32px);
+  }
+
+  .nav-center { font-size: clamp(13px, 0.62vw, 17px); }
+}
+
+@media (min-width: 2560px) {
+  .topbar-inner,
+  .container,
+  .nav-inner { width: min(88vw, 2200px); }
+
+  .main-grid { gap: clamp(40px, 1.8vw, 64px); }
+}
+
+@media (max-width: 800px) {
+  body { font-size: 14px; }
+}
