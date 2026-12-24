@@ -1,4 +1,1158 @@
 /* ============================================================================
+ * VAACT Vérif — Feuille de styles
+ * ----------------------------------------------------------------------------
+ * Outil de consultation de traductions Yu-Gi-Oh! (lecture seule).
+ *
+ * Organisation :
+ *   1. Reset + variables globales
+ *   2. Loading
+ *   3. Toast
+ *   4. Topbar
+ *   5. Barre de recherche
+ *   6. Bouton filtres
+ *   7. Panneau filtres
+ *   8. Filtres personnalisés
+ *   9. Boutons topbar (aléatoire + thème)
+ *  10. Layout principal
+ *  11. Blocs latéraux (EN à gauche, FR à droite) — image puis infos
+ *  12. Sections (texte original, traduction)
+ *  13. Traduction — spécificités (+ infos FR et différences)
+ *  14. Tags auto [XXX]
+ *  15. Nav bar
+ *  16-18. Responsive (900, 800, 480)
+ *  19. Thème sombre
+ * ============================================================================ */
+
+/* ============================================================================
+ * 1. RESET + VARIABLES GLOBALES
+ * ============================================================================ */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  /* Hauteur de la topbar, recalculée par JS au resize. Utilisée par le
+   * panneau filtres en mobile (position: fixed → doit savoir où commencer). */
+  --topbar-height: 60px;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: #eef0f4;
+  color: #1a1a1a;
+  font-size: 14px;
+  line-height: 1.5;
+  /* Évite le rebond élastique qui ferait bouger la nav-bar fixe en haut/bas. */
+  overscroll-behavior-y: none;
+  /* Place pour la nav-bar fixe. */
+  padding-bottom: 76px;
+}
+
+/* ============================================================================
+ * 2. LOADING
+ * ============================================================================ */
+.loading-screen {
+  position: fixed;
+  inset: 0;
+  background: #eef0f4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+.loading-box { text-align: center; }
+
+.spinner {
+  width: 48px;
+  height: 48px;
+  border: 4px solid #d0d5dc;
+  border-top-color: #4a7fd6;
+  border-radius: 50%;
+  margin: 0 auto 16px;
+  animation: spin 1s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.loading-text { color: #666; font-size: 14px; font-weight: 500; }
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation: none; border-top-color: #d0d5dc; }
+}
+
+/* ============================================================================
+ * 3. TOAST — messages éphémères (recherche sans résultat, etc.)
+ * ============================================================================ */
+.toast {
+  position: fixed;
+  top: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(20, 20, 30, 0.92);
+  color: #fff;
+  padding: 10px 18px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  z-index: 100;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  animation: toast-in 0.2s ease;
+  max-width: calc(100vw - 32px);
+  text-align: center;
+}
+@keyframes toast-in {
+  from { opacity: 0; transform: translate(-50%, -8px); }
+  to   { opacity: 1; transform: translate(-50%, 0); }
+}
+
+/* ============================================================================
+ * 4. TOPBAR — logo + groupe de contrôles collé à droite
+ * ============================================================================ */
+.topbar {
+  background: #fff;
+  border-bottom: 1px solid #e0e4e8;
+  padding: 14px 0;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.topbar-inner {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Groupe search + filtres + aléatoire + thème, poussé à droite. Le
+ * `search-wrap` (flex: 1) absorbe les variations de largeur. */
+.topbar-center {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.logo {
+  font-size: 18px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.logo-text { white-space: nowrap; }
+.logo-icon {
+  width: 32px;
+  height: 32px;
+  background: linear-gradient(135deg, #4a7fd6, #2a5aa8);
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 16px;
+  box-shadow: 0 2px 6px rgba(74, 127, 214, 0.3);
+  flex-shrink: 0;
+}
+
+/* ============================================================================
+ * 5. BARRE DE RECHERCHE (input + bouton ✕)
+ * ============================================================================ */
+.search-wrap {
+  flex: 1;
+  min-width: 120px;
+  position: relative;
+  display: flex;
+}
+.search-input {
+  width: 100%;
+  padding: 9px 34px 9px 14px; /* 34px à droite = place pour le bouton ✕ */
+  border: 1px solid #d0d5dc;
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: inherit;
+  background: #f7f8fa;
+  color: inherit;
+}
+.search-input:focus {
+  outline: none;
+  border-color: #4a7fd6;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(74, 127, 214, 0.15);
+}
+
+/* Bouton ✕ caché par défaut ; visible si .has-search sur le wrapper. */
+.search-clear {
+  display: none;
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: #d0d5dc;
+  color: #fff;
+  border: none;
+  border-radius: 50%;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  font-family: inherit;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s;
+}
+.search-clear:hover { background: #4a7fd6; }
+.search-wrap.has-search .search-clear { display: inline-flex; }
+
+/* ============================================================================
+ * 6. BOUTON FILTRES
+ * ============================================================================ */
+.filters-anchor {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.btn-filters {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 14px;
+  height: 40px;
+  background: #fff;
+  border: 1px solid #d0d5dc;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #555;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+  transition: all 0.15s;
+  flex-shrink: 0;
+}
+.btn-filters:hover {
+  border-color: #4a7fd6;
+  color: #4a7fd6;
+  background: #f7f8fa;
+}
+.btn-filters.active {
+  background: #e8f0fa;
+  border-color: #4a7fd6;
+  color: #2a5aa8;
+}
+
+.btn-filters .badge-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  background: #4a7fd6;
+  color: #fff;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  margin-left: 2px;
+}
+
+/* ============================================================================
+ * 7. PANNEAU FILTRES (popover ancré au bouton)
+ * ============================================================================ */
+.filters-panel {
+  display: none;
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  background: #fff;
+  border: 1px solid #e0e4e8;
+  border-radius: 12px;
+  padding: 14px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15);
+  z-index: 50;
+  width: 340px;
+  max-height: calc(100vh - 90px);
+  overflow-y: auto;
+  flex-direction: column;
+  gap: 8px;
+}
+.filters-panel.open { display: flex; }
+
+.filters-panel-title {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: #999;
+  margin-bottom: 2px;
+}
+
+.filter-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #e0e4e8;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #555;
+  cursor: pointer;
+  user-select: none;
+  transition: all 0.15s;
+}
+.filter-option:hover {
+  border-color: #4a7fd6;
+  color: #4a7fd6;
+  background: #f7f8fa;
+}
+
+/* Checkbox custom : rendu identique sur tous les navigateurs. */
+.filter-option input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  border: 2px solid #d0d5dc;
+  background: #fff;
+  cursor: pointer;
+  margin: 0;
+  position: relative;
+  flex-shrink: 0;
+  transition: all 0.15s;
+}
+.filter-option input[type="checkbox"]:hover { border-color: #4a7fd6; }
+.filter-option input[type="checkbox"]:checked {
+  background: #4a7fd6;
+  border-color: #4a7fd6;
+}
+.filter-option input[type="checkbox"]:checked::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  left: 5px;
+  width: 4px;
+  height: 9px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+/* Le filtre « Incomplètes » est un signal d'alerte : rouge. */
+.filter-option input#filterIncomplete:checked {
+  background: #c0392b;
+  border-color: #c0392b;
+}
+.filter-option input#filterIncomplete:checked + .label-text {
+  color: #c0392b;
+  font-weight: 700;
+}
+.filter-option .label-text { flex: 1; }
+
+/* ============================================================================
+ * 8. FILTRES PERSONNALISÉS (chips + input d'ajout)
+ * ============================================================================ */
+.filters-sep {
+  height: 1px;
+  background: #eef0f4;
+  margin: 4px 0;
+}
+
+.custom-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.custom-chips:empty { display: none; }
+
+.custom-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px 5px 10px;
+  background: #e8f0fa;
+  color: #2a5aa8;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+}
+.custom-chip .chip-label {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.custom-chip .chip-remove {
+  width: 16px;
+  height: 16px;
+  background: rgba(42, 90, 168, 0.2);
+  color: #2a5aa8;
+  border: none;
+  border-radius: 50%;
+  font-size: 10px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: inherit;
+  padding: 0;
+  line-height: 1;
+  transition: background 0.15s;
+}
+.custom-chip .chip-remove:hover { background: rgba(42, 90, 168, 0.35); }
+
+.custom-add-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.custom-add-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid #d0d5dc;
+  border-radius: 8px;
+  font-size: 13px;
+  font-family: inherit;
+  background: #f7f8fa;
+  color: inherit;
+}
+.custom-add-row input:focus {
+  outline: none;
+  border-color: #4a7fd6;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(74, 127, 214, 0.15);
+}
+.btn-add {
+  padding: 9px 12px;
+  background: #4a7fd6;
+  border: none;
+  border-radius: 8px;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  line-height: 1;
+  flex-shrink: 0;
+  transition: background 0.15s;
+}
+.btn-add:hover { background: #3a6fc6; }
+
+.custom-hint {
+  font-size: 10px;
+  color: #999;
+  font-style: italic;
+}
+.custom-hint strong { color: #666; font-style: normal; }
+
+.btn-reset {
+  padding: 9px 12px;
+  background: #fff;
+  border: 1px solid #d0d5dc;
+  border-radius: 8px;
+  color: #888;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  width: 100%;
+  margin-top: 2px;
+  transition: all 0.15s;
+}
+.btn-reset:hover { border-color: #c0392b; color: #c0392b; }
+
+/* ============================================================================
+ * 9. BOUTONS TOPBAR (aléatoire + thème)
+ * ============================================================================ */
+.btn-random {
+  padding: 9px 16px;
+  height: 40px;
+  background: #fff;
+  border: 1px solid #d0d5dc;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  color: #555;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: all 0.15s;
+  flex-shrink: 0;
+}
+.btn-random:hover { border-color: #4a7fd6; color: #4a7fd6; background: #f7f8fa; }
+
+.btn-theme {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: #fff;
+  border: 1px solid #d0d5dc;
+  border-radius: 8px;
+  font-size: 16px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.15s;
+}
+.btn-theme:hover {
+  border-color: #4a7fd6;
+  background: #f7f8fa;
+}
+
+/* ============================================================================
+ * ICÔNE DU BOUTON THÈME — gérée en CSS (évite le flash au chargement)
+ * ============================================================================ */
+[data-theme="dark"]  #themeToggle::before { content: "☀️"; }
+[data-theme="light"] #themeToggle::before { content: "🌙"; }
+
+/* ============================================================================
+ * 10. LAYOUT PRINCIPAL
+ * ============================================================================ */
+.container { max-width: 1100px; margin: 24px auto; padding: 0 20px; }
+
+/* Grille 3 colonnes : bloc original (EN) | textes | bloc traduction (FR).
+ * En mobile (≤800px) → 1 colonne. */
+.main-grid {
+  display: grid;
+  grid-template-columns: 240px 1fr 240px;
+  gap: 24px;
+  align-items: start;
+}
+
+.content-col { display: flex; flex-direction: column; gap: 16px; }
+
+/* ============================================================================
+ * 11. COLONNE GAUCHE — INFOS PUIS IMAGE
+ * ============================================================================ */
+/* Bloc sticky : reste visible pendant qu'on scrolle le texte de droite. */
+.card-visual {
+  background: #fff;
+  border-radius: 12px;
+  padding: 12px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+  position: sticky;
+  top: 90px;
+}
+
+/* Titre du bloc (Original / Traduction) */
+.card-visual-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: #999;
+  margin-bottom: 10px;
+}
+
+/* Les infos sont EN DESSOUS de l'image. */
+.card-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Cadre de l'image (en haut) : fond sombre dégradé. */
+.card-image {
+  margin-bottom: 12px;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  background: linear-gradient(135deg, #2a2a2a, #0a0a0a);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #666;
+  overflow: hidden;
+  font-size: 40px;
+  position: relative;
+}
+.card-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+}
+.img-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 48px;
+  color: #555;
+  pointer-events: none;
+}
+
+/* Lignes « Label : valeur » (utilisées à gauche ET dans le bloc traduction). */
+.info-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 10px;
+  background: #f7f8fa;
+  border-radius: 6px;
+  font-size: 12px;
+  gap: 6px;
+}
+.info-row .label {
+  color: #777;
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: 10px;
+  letter-spacing: 0.5px;
+}
+.info-row .value {
+  color: #1a1a1a;
+  font-weight: 600;
+  font-family: 'SF Mono', 'Consolas', 'Monaco', monospace;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 🆕 Différence entre l'original (EN) et la traduction (FR) */
+.info-row.diff {
+  background: #fae0dd;
+  outline: 1px solid #e0a39b;
+}
+.info-row.diff .label { color: #a82a1a; }
+.info-row.diff .value { color: #a82a1a; }
+
+/* ============================================================================
+ * 12. SECTIONS (texte original, traduction)
+ * ============================================================================ */
+.section,
+.translation {
+  background: #fff;
+  border: 1px solid #e0e4e8;
+  border-radius: 12px;
+  padding: 18px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  border-left: 4px solid #4a7fd6;
+}
+.section-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: #999;
+  margin-bottom: 12px;
+}
+.original-box { padding: 0; background: transparent; border: none; }
+.original-name {
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 10px;
+  color: #1a1a1a;
+}
+.original-desc {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #333;
+  white-space: pre-wrap;
+}
+
+/* ============================================================================
+ * 13. TRADUCTION — spécificités
+ * ============================================================================ */
+.trans-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.trans-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #777;
+  flex-wrap: wrap;
+}
+
+.badge-source {
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.badge-source.manual { background: #e8f0fa; color: #2a5aa8; }
+.badge-source.missing { background: #fae0dd; color: #a82a1a; }
+
+.trans-name { font-size: 16px; font-weight: 700; margin-bottom: 10px; }
+.trans-desc { font-size: 14px; color: #333; line-height: 1.6; white-space: pre-wrap; }
+
+/* Variante « carte incomplète » : bord gauche rouge, fond rosé. */
+.translation.incomplete {
+  border-left-color: #c0392b;
+  background: #fdf6f5;
+}
+.translation.incomplete .badge-source.manual {
+  background: #f0e0dd;
+  color: #8a2a1a;
+}
+
+/* ============================================================================
+ * 14. TAGS AUTO — badges [XXX] extraits des descriptions
+ * ============================================================================ */
+.tag-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  font-family: 'SF Mono', 'Consolas', 'Monaco', monospace;
+}
+
+/* ============================================================================
+ * 15. NAV BAR (fixe en bas)
+ * ============================================================================ */
+.nav-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: #fff;
+  border-top: 1px solid #e0e4e8;
+  padding: 12px 20px 16px;
+  z-index: 20;
+  box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.06);
+}
+.nav-inner {
+  max-width: 1100px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.nav-btn {
+  padding: 10px 20px;
+  background: #fff;
+  border: 1px solid #d0d5dc;
+  border-radius: 8px;
+  color: #555;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  min-height: 44px;
+}
+.nav-btn:hover:not(:disabled) {
+  border-color: #4a7fd6;
+  color: #4a7fd6;
+  background: #f7f8fa;
+}
+.nav-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.nav-center { font-size: 13px; color: #777; font-weight: 600; }
+
+/* ============================================================================
+ * 16. RESPONSIVE — 900px
+ * ============================================================================ */
+@media (max-width: 900px) {
+  .btn-filters-label { display: none; }
+  .btn-filters::before {
+    content: '≡';
+    font-size: 18px;
+    line-height: 1;
+  }
+}
+
+@media (max-width: 1000px) {
+  .main-grid { grid-template-columns: 200px 1fr 200px; gap: 16px; }
+}
+
+/* ============================================================================
+ * 17. RESPONSIVE — 800px (mobile / tablette portrait)
+ * ============================================================================ */
+@media (max-width: 800px) {
+  body { padding-bottom: 74px; }
+
+  .btn-random-label,
+  .logo-text { display: none; }
+
+  .topbar { padding: 10px 0; }
+  .topbar-inner {
+    padding: 0 10px;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .logo { font-size: 15px; }
+  .logo-icon { width: 30px; height: 30px; font-size: 14px; }
+
+  .topbar-center {
+    width: 100%;
+    max-width: none;
+    order: 3;
+    gap: 6px;
+    margin-left: 0;
+  }
+
+  .search-wrap {
+    flex: 1;
+    min-width: 0;
+    max-width: none;
+  }
+  .search-input {
+    font-size: 13px;
+    padding: 8px 30px 8px 10px;
+  }
+  .search-clear {
+    width: 20px;
+    height: 20px;
+    font-size: 10px;
+    right: 5px;
+  }
+
+  .btn-filters {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    gap: 0;
+  }
+  .btn-filters .badge-count {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    border: 2px solid #fff;
+    min-width: 16px;
+    height: 16px;
+    font-size: 9px;
+    margin: 0;
+  }
+
+  .btn-random {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    font-size: 16px;
+  }
+  .btn-theme { width: 38px; height: 38px; font-size: 15px; }
+
+  .filters-anchor { position: static; }
+  .filters-panel {
+    position: fixed;
+    top: calc(var(--topbar-height, 60px) + 8px);
+    right: 10px;
+    left: 10px;
+    width: auto;
+    max-height: calc(100vh - var(--topbar-height, 60px) - 24px);
+  }
+
+  .main-grid { grid-template-columns: 1fr; gap: 12px; }
+
+  /* Mobile : image à gauche, infos à droite. */
+  .card-visual {
+    position: static;
+    padding: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: flex-start;
+  }
+  .card-visual-title { width: 100%; margin-bottom: 0; }
+  .card-image {
+    order: 1;
+    width: 140px;
+    height: 140px;
+    flex-shrink: 0;
+    margin-bottom: 0;
+    font-size: 36px;
+  }
+  .card-info {
+    order: 2;
+    flex: 1;
+    min-width: 0;
+    gap: 5px;
+    margin-bottom: 0;
+  }
+
+  .info-row { padding: 6px 9px; font-size: 11px; }
+  .info-row .label { font-size: 9px; }
+  .info-row .value { font-size: 11px; }
+
+  .section, .translation { padding: 14px; border-radius: 10px; }
+  .section-title { margin-bottom: 10px; font-size: 10px; }
+  .trans-name, .original-name { font-size: 15px; }
+  .trans-desc, .original-desc { font-size: 13px; line-height: 1.55; }
+
+  .container { padding: 0 12px; margin: 16px auto; }
+
+  .nav-bar { padding: 10px 12px 14px; }
+  .nav-btn { padding: 9px 14px; font-size: 12px; }
+  .nav-center { font-size: 12px; }
+}
+
+/* ============================================================================
+ * 18. RESPONSIVE — 480px (petits mobiles)
+ * ============================================================================ */
+@media (max-width: 480px) {
+  .card-image { width: 120px; height: 120px; font-size: 30px; }
+  .info-row { padding: 5px 7px; font-size: 10px; }
+  .info-row .label { font-size: 8px; }
+  .info-row .value { font-size: 10px; }
+  .trans-name, .original-name { font-size: 14px; }
+  .trans-desc, .original-desc { font-size: 12px; }
+  .nav-btn { padding: 8px 10px; font-size: 11px; }
+}
+
+/* ============================================================================
+ * 19. THÈME SOMBRE
+ * ----------------------------------------------------------------------------
+ * Palette : fond #16161e · surfaces #1e1e28 · inputs #252530 · bordures #2e2e3c
+ * accent #5a8fe6 · texte #e4e4ea / atténué #a0a0b0 / #8888a0
+ * ============================================================================ */
+
+[data-theme="dark"] body {
+  background: #16161e;
+  color: #e4e4ea;
+}
+
+/* --- Topbar --- */
+[data-theme="dark"] .topbar {
+  background: #1a1a24;
+  border-bottom-color: #2a2a38;
+}
+
+/* --- Recherche --- */
+[data-theme="dark"] .search-input {
+  background: #252530;
+  border-color: #2e2e3c;
+  color: #e4e4ea;
+}
+[data-theme="dark"] .search-input::placeholder { color: #5a5a70; }
+[data-theme="dark"] .search-input:focus {
+  background: #1e1e28;
+  border-color: #5a8fe6;
+}
+[data-theme="dark"] .search-clear { background: #3a3a4c; }
+[data-theme="dark"] .search-clear:hover { background: #5a8fe6; }
+
+/* --- Bouton filtres --- */
+[data-theme="dark"] .btn-filters {
+  background: #252530;
+  border-color: #2e2e3c;
+  color: #aaa;
+}
+[data-theme="dark"] .btn-filters:hover {
+  background: #2a2a38;
+  border-color: #5a8fe6;
+  color: #5a8fe6;
+}
+[data-theme="dark"] .btn-filters.active {
+  background: rgba(90, 143, 230, 0.18);
+  border-color: #5a8fe6;
+  color: #7aa8e8;
+}
+[data-theme="dark"] .btn-filters .badge-count {
+  background: #5a8fe6;
+}
+
+/* --- Boutons aléatoire / thème --- */
+[data-theme="dark"] .btn-random {
+  background: #252530;
+  border-color: #2e2e3c;
+  color: #aaa;
+}
+[data-theme="dark"] .btn-random:hover {
+  background: #2a2a38;
+  border-color: #5a8fe6;
+  color: #5a8fe6;
+}
+[data-theme="dark"] .btn-theme {
+  background: #252530;
+  border-color: #2e2e3c;
+}
+[data-theme="dark"] .btn-theme:hover {
+  background: #2a2a38;
+  border-color: #5a8fe6;
+}
+
+/* --- Panneau filtres --- */
+[data-theme="dark"] .filters-panel {
+  background: #1e1e28;
+  border-color: #2e2e3c;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+[data-theme="dark"] .filters-panel-title { color: #5a5a70; }
+
+[data-theme="dark"] .filter-option {
+  border-color: #2e2e3c;
+  color: #aaa;
+}
+[data-theme="dark"] .filter-option:hover {
+  background: #2a2a38;
+  border-color: #5a8fe6;
+  color: #5a8fe6;
+}
+[data-theme="dark"] .filter-option input[type="checkbox"] {
+  background: #1e1e28;
+  border-color: #2e2e3c;
+}
+[data-theme="dark"] .filter-option input[type="checkbox"]:checked {
+  background: #5a8fe6;
+  border-color: #5a8fe6;
+}
+[data-theme="dark"] .filter-option input#filterIncomplete:checked {
+  background: #e05a4a;
+  border-color: #e05a4a;
+}
+[data-theme="dark"] .filter-option input#filterIncomplete:checked + .label-text {
+  color: #e07a6a;
+}
+
+/* --- Filtres personnalisés --- */
+[data-theme="dark"] .filters-sep { background: #2a2a38; }
+
+[data-theme="dark"] .custom-chip {
+  background: rgba(90, 143, 230, 0.18);
+  color: #7aa8e8;
+}
+[data-theme="dark"] .custom-chip .chip-remove {
+  background: rgba(122, 168, 232, 0.25);
+  color: #7aa8e8;
+}
+[data-theme="dark"] .custom-chip .chip-remove:hover {
+  background: rgba(122, 168, 232, 0.4);
+}
+
+[data-theme="dark"] .custom-add-row input {
+  background: #252530;
+  border-color: #2e2e3c;
+  color: #e4e4ea;
+}
+[data-theme="dark"] .custom-add-row input::placeholder { color: #5a5a70; }
+[data-theme="dark"] .custom-add-row input:focus {
+  background: #1e1e28;
+  border-color: #5a8fe6;
+}
+[data-theme="dark"] .btn-add { background: #5a8fe6; }
+[data-theme="dark"] .btn-add:hover { background: #4a7fd6; }
+
+[data-theme="dark"] .custom-hint { color: #5a5a70; }
+[data-theme="dark"] .custom-hint strong { color: #8888a0; }
+
+[data-theme="dark"] .btn-reset {
+  background: #252530;
+  border-color: #2e2e3c;
+  color: #8888a0;
+}
+[data-theme="dark"] .btn-reset:hover {
+  border-color: #e05a4a;
+  color: #e07a6a;
+}
+
+/* --- Sections et cartes --- */
+[data-theme="dark"] .section,
+[data-theme="dark"] .translation,
+[data-theme="dark"] .card-visual {
+  background: #1e1e28;
+  border-color: #2e2e3c;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
+}
+[data-theme="dark"] .section,
+[data-theme="dark"] .translation { border-left-color: #5a8fe6; }
+
+[data-theme="dark"] .translation.incomplete {
+  border-left-color: #e05a4a;
+  background: #2a1c1c;
+}
+[data-theme="dark"] .translation.incomplete .badge-source.manual {
+  background: rgba(224, 90, 74, 0.18);
+  color: #e07a6a;
+}
+
+/* --- Titre des blocs --- */
+[data-theme="dark"] .card-visual-title { color: #5a5a70; }
+
+/* --- Lignes d'info --- */
+[data-theme="dark"] .info-row { background: #252530; }
+[data-theme="dark"] .info-row .label { color: #8888a0; }
+[data-theme="dark"] .info-row .value { color: #e4e4ea; }
+
+/* 🆕 Différences EN / FR en thème sombre */
+[data-theme="dark"] .info-row.diff {
+  background: rgba(224, 90, 74, 0.18);
+  outline-color: rgba(224, 90, 74, 0.5);
+}
+[data-theme="dark"] .info-row.diff .label { color: #e07a6a; }
+[data-theme="dark"] .info-row.diff .value { color: #e07a6a; }
+
+/* --- Textes --- */
+[data-theme="dark"] .section-title { color: #5a5a70; }
+[data-theme="dark"] .original-name,
+[data-theme="dark"] .trans-name { color: #e4e4ea; }
+[data-theme="dark"] .original-desc,
+[data-theme="dark"] .trans-desc { color: #c0c0d0; }
+
+/* --- Badges --- */
+[data-theme="dark"] .badge-source.manual {
+  background: rgba(90, 143, 230, 0.15);
+  color: #7aa8e8;
+}
+[data-theme="dark"] .badge-source.missing {
+  background: rgba(224, 90, 74, 0.18);
+  color: #e07a6a;
+}
+
+/* --- Nav bar --- */
+[data-theme="dark"] .nav-bar {
+  background: #1a1a24;
+  border-top-color: #2a2a38;
+  box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.3);
+}
+[data-theme="dark"] .nav-btn {
+  background: #252530;
+  border-color: #2e2e3c;
+  color: #aaa;
+}
+[data-theme="dark"] .nav-btn:hover:not(:disabled) {
+  background: #2a2a38;
+  border-color: #5a8fe6;
+  color: #5a8fe6;
+}
+[data-theme="dark"] .nav-center { color: #8888a0; }
+
+/* --- Loading --- */
+[data-theme="dark"] .loading-screen { background: #16161e; }
+[data-theme="dark"] .loading-text { color: #8888a0; }
+[data-theme="dark"] .spinner { border-color: #2e2e3c; border-top-color: #5a8fe6; }
+
+/* --- Toast --- */
+[data-theme="dark"] .toast {
+  background: rgba(240, 240, 245, 0.95);
+  color: #1a1a1a;
+}
+
+
+/* ============================================================================
  * 20. TAILLE ADAPTATIVE — tout est en rem et suit la taille de base (html)
  * ============================================================================ */
 .info-row .value { min-width: 0; }
